@@ -69,16 +69,26 @@ void SimpleTracer::traceConstraint(Constraint& c, ConstraintType constraint_type
 }
 
 void SimpleTracer::printPrefix() {
-  //for (Variable v = 1; v <= solver.variable_data_store->lastVariable(); v++) {
+  // Only ordinary variables are printed. Their neighbours in the internal
+  // numbering can be auxiliary variables (e.g. QCIR gate variables), so a
+  // block is delimited by the types of consecutive *ordinary* variables, not
+  // by the types of v-1 and v+1.
+  bool first = true;
+  bool block_type = false;
   for (Variable v : solver.variable_data_store->ordinary) {
     bool v_type = solver.variable_data_store->varType(v);
-    if (v == 1 || v_type != solver.variable_data_store->varType(v-1)) {
+    if (first || v_type != block_type) {
+      if (!first) {
+        file_stream << "0 \n";
+      }
       file_stream << (v_type ? "a": "e") << " ";
+      block_type = v_type;
+      first = false;
     }
     file_stream << solver.variable_data_store->originalName(v) << " ";
-    if (v == solver.variable_data_store->lastVariable() || v_type != solver.variable_data_store->varType(v+1)) {
-      file_stream << "0 \n";
-    }
+  }
+  if (!first) {
+    file_stream << "0 \n";
   }
 }
 
