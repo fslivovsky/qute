@@ -3,6 +3,7 @@
 
 #include "pcnf_container.hh"
 #include <vector>
+#include <map>
 
 namespace Qute {
 
@@ -32,6 +33,13 @@ public:
   virtual void notifyNumClausesDeclaration(uint32_t num_clauses);
 
   void addConstraintDuringSearch(std::vector<Literal>& literals, ConstraintType constraint_type, int id);
+  // addConstraint without the reduction (constraints added during search)
+  CRef addConstraintUnreduced(std::vector<Literal>& literals, ConstraintType constraint_type);
+
+  /* Input constraints that addConstraint reduced, keyed by their reference,
+   * with their literals before the reduction, so that the tracer can trace
+   * the input constraint followed by its reduction. Only filled with --trace. */
+  std::map<CRef, std::vector<Literal>> unreduced_input_constraints[2];
   Literal getUnitLiteralAfterBacktrack(std::vector<Literal>& clause);
 
   lbool solve();

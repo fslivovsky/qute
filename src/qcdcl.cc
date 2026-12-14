@@ -206,7 +206,36 @@ void QCDCL_solver::addVariable(string original_name, char variable_type, bool au
   dependency_manager->addVariable(auxiliary, var_type);
 }
 
+/* Adds an input constraint, reduced: a clause loses the universal literals
+ * to the right of its rightmost existential literal, a term the existential
+ * literals to the right of its rightmost universal literal (all of them if
+ * there is none), by the rule of StandardLearningEngine::constraintToCf.
+ * Conflict analysis (constraintToCf) reduces the constraint it starts from
+ * before the first resolution step, and the trace does not show that
+ * reduction: when that constraint was an unreduced input constraint, the
+ * trace looked like a reduction that is not trailing in the resolvent, and
+ * qrp2rup rejected it. The tracer traces a reduced constraint as the input
+ * constraint followed by its reduction (unreduced_input_constraints).
+ * The caller's vector is only sorted and deduplicated, not reduced. */
 CRef QCDCL_solver::addConstraint(vector<Literal>& literals, ConstraintType constraint_type) {
+  sort(literals.begin(), literals.end());
+  literals.erase(unique(literals.begin(), literals.end()), literals.end());
+  Literal rightmost_primary = Literal_Undef;
+  for (Literal l: literals) {
+    if (variable_data_store->varType(var(l)) == constraint_type && rightmost_primary < l) {
+      rightmost_primary = l;
+    }
+  }
+  // literals is sorted, so the reduct is a prefix of it
+  vector<Literal> reduct(literals.begin(), upper_bound(literals.begin(), literals.end(), rightmost_primary));
+  CRef constraint_reference = addConstraintUnreduced(reduct, constraint_type);
+  if (options.trace && reduct.size() < literals.size()) {
+    unreduced_input_constraints[constraint_type][constraint_reference] = literals;
+  }
+  return constraint_reference;
+}
+
+CRef QCDCL_solver::addConstraintUnreduced(vector<Literal>& literals, ConstraintType constraint_type) {
   sort(literals.begin(), literals.end());
   literals.erase(unique(literals.begin(), literals.end()), literals.end());
   CRef constraint_reference = constraint_database->addConstraint(literals, constraint_type, false, false);
@@ -238,7 +267,7 @@ void QCDCL_solver::addConstraintDuringSearch(std::vector<Literal>& literals, Con
   restart();
   CRef cref;
 
-  cref = addConstraint(literals, constraint_type);
+  cref = addConstraintUnreduced(literals, constraint_type);
   if (options.trace) {
 	  tracer->traceConstraint(constraint_database->getConstraint(cref, constraint_type), constraint_type, std::vector<uint32_t>());
   }
@@ -270,7 +299,7 @@ void QCDCL_solver::addConstraintDuringSearch(std::vector<Literal>& literals, Con
   for (Literal l : literals) {
     addDependency(fresh, var(l));
     vector<Literal> binary = {fresh_neg, l};
-    cref = addConstraint(binary, opp);
+    cref = addConstraintUnreduced(binary, opp);
 	  if (options.trace) {
 		  tracer->traceConstraint(constraint_database->getConstraint(cref, opp), opp, std::vector<uint32_t>());
 	  }
@@ -279,7 +308,7 @@ void QCDCL_solver::addConstraintDuringSearch(std::vector<Literal>& literals, Con
   for (size_t i = 1; i < top_level.size(); i++) {
     top_level[i] = ~literals[i-1];
   }
-  cref = addConstraint(top_level, opp);
+  cref = addConstraintUnreduced(top_level, opp);
   if (options.trace) {
 	  tracer->traceConstraint(constraint_database->getConstraint(cref, opp), opp, std::vector<uint32_t>());
   }
@@ -287,7 +316,7 @@ void QCDCL_solver::addConstraintDuringSearch(std::vector<Literal>& literals, Con
   // DNF-conjoin the original output with the added clause
   //vector<Literal> new_output_term = {orig_output, fresh_pos};
   orig_output[orig_output.size()-1] = fresh_pos;
-  cref = addConstraint(orig_output, opp);
+  cref = addConstraintUnreduced(orig_output, opp);
   if (options.trace) {
 	  tracer->traceConstraint(constraint_database->getConstraint(cref, opp), opp, std::vector<uint32_t>());
   }

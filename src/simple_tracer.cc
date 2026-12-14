@@ -23,8 +23,17 @@ bool SimpleTracer::notifyStart() {
          ++it) {
       auto cref = *it;
       Constraint& c = solver.constraint_database->getConstraint(cref, constraint_type);
-      traceConstraint(c, constraint_type);
+      auto unreduced = solver.unreduced_input_constraints[constraint_type].find(cref);
+      if (unreduced == solver.unreduced_input_constraints[constraint_type].end()) {
+        traceConstraint(c, constraint_type);
+      } else {
+        // the input constraint as read, then its reduction (one premise)
+        printConstraint(unreduced->second, constraint_type);
+        file_stream << "0\n";
+        traceConstraint(c, constraint_type, {running_constraint_id});
+      }
     }
+    solver.unreduced_input_constraints[constraint_type].clear();
   }
   return true;
 }
