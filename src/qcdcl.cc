@@ -228,6 +228,13 @@ CRef QCDCL_solver::addConstraint(vector<Literal>& literals, ConstraintType const
   }
   // literals is sorted, so the reduct is a prefix of it
   vector<Literal> reduct(literals.begin(), upper_bound(literals.begin(), literals.end(), rightmost_primary));
+  if (reduct.empty() && !literals.empty()) {
+    /* Without a primary literal, the whole constraint is reduced away. The
+     * empty constraint ends the search, and conflict analysis, which starts
+     * from it, has nothing left to reduce: record the reduced literals here,
+     * for --partial-certificate (and enumeration). */
+    learning_engine->recordReducedInput(literals);
+  }
   CRef constraint_reference = addConstraintUnreduced(reduct, constraint_type);
   if (options.trace && reduct.size() < literals.size()) {
     unreduced_input_constraints[constraint_type][constraint_reference] = literals;

@@ -283,6 +283,16 @@ string StandardLearningEngine::cfToString(vector<bool>& characteristic_function,
   return solver.variable_data_store->literalVectorToString(literal_vector);
 }
 
+/* Records the literals of an input constraint that the reduction at input
+ * removed entirely, as constraintToCf records the literals of a conflict
+ * constraint: the opponent's countermove that reducedLast() reports. */
+void StandardLearningEngine::recordReducedInput(const vector<Literal>& literals) {
+  reduced_last.resize(solver.variable_data_store->lastVariable() + 1);
+  for (Literal l: literals) {
+    reduced_last[var(l)] = sign(l);
+  }
+}
+
 string StandardLearningEngine::reducedLast() {
   string out_string;
   if (solver.variable_data_store->lastVariable() > 0) {

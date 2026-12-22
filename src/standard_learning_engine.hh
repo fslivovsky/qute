@@ -25,6 +25,7 @@ public:
                                vector<uint32_t>& premises, bool& result_is_tainted);
   string reducedLast();
   bool reducedLast(Variable v);
+  void recordReducedInput(const vector<Literal>& literals);
 
 protected:
   vector<bool> constraintToCf(Constraint& constraint, ConstraintType constraint_type, Literal& rightmost_primary);
